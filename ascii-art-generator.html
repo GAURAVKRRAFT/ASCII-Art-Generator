@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>ASCII Art Generator</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel-2:#1e222b; --border:#2a2f3a;
+    --text:#e6e8ee; --text-dim:#9aa2b1; --accent:#6ea8fe; --accent-2:#7ee787;
+    --danger:#ff6b6b; --radius:10px; --shadow:0 4px 18px rgba(0,0,0,.35);
+    --mono:'Courier New', monospace;
+  }
+  [data-theme="light"]{
+    --bg:#f4f5f7; --panel:#ffffff; --panel-2:#f0f1f4; --border:#dde1e8;
+    --text:#1a1d23; --text-dim:#5b6270; --accent:#2563eb; --accent-2:#16a34a;
+    --danger:#dc2626; --shadow:0 4px 14px rgba(0,0,0,.08);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    display:flex; flex-direction:column; min-height:100vh;
+  }
+  a{color:var(--accent);}
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 20px; background:var(--panel); border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:50; gap:12px; flex-wrap:wrap;
+  }
+  header h1{font-size:18px; margin:0; display:flex; align-items:center; gap:8px;}
+  header h1 .logo{font-family:var(--mono); color:var(--accent); font-weight:700;}
+  .header-actions{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  button, select, input[type="text"], input[type="number"], textarea{
+    font-family:inherit; color:var(--text); background:var(--panel-2);
+    border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px;
+  }
+  button{cursor:pointer; transition:background .15s, transform .05s, border-color .15s;}
+  button:hover{border-color:var(--accent);}
+  button:active{transform:scale(.97);}
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+  button.primary{background:var(--accent); border-color:var(--accent); color:#08101f; font-weight:600;}
+  button.primary:hover{filter:brightness(1.08);}
+  button.icon{padding:8px 9px;}
+  .btn-row{display:flex; gap:6px; flex-wrap:wrap;}
+
+  main{flex:1; display:flex; gap:14px; padding:14px; max-width:1600px; margin:0 auto; width:100%;}
+  .sidebar{
+    width:330px; flex-shrink:0; display:flex; flex-direction:column; gap:12px;
+    max-height:calc(100vh - 90px); overflow-y:auto; padding-right:4px;
+  }
+  .content{flex:1; display:flex; flex-direction:column; gap:12px; min-width:0;}
+
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px; box-shadow:var(--shadow);
+  }
+  .panel h2{font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); margin:0 0 10px;}
+  .field{margin-bottom:12px;}
+  .field:last-child{margin-bottom:0;}
+  .field label{display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:5px; color:var(--text-dim);}
+  .field label .val{color:var(--accent); font-family:var(--mono); font-weight:600;}
+  .field input[type="range"]{width:100%; accent-color:var(--accent);}
+  .field select, .field input[type="text"], .field input[type="number"]{width:100%;}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .check{display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:8px;}
+  .check input{accent-color:var(--accent); width:16px; height:16px;}
+
+  .tabs{display:flex; gap:6px; border-bottom:1px solid var(--border); padding-bottom:0;}
+  .tab-btn{
+    background:transparent; border:1px solid transparent; border-bottom:none;
+    border-radius:8px 8px 0 0; padding:10px 16px; color:var(--text-dim); font-weight:600;
+  }
+  .tab-btn[aria-selected="true"]{color:var(--text); background:var(--panel); border-color:var(--border);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  .dropzone{
+    border:2px dashed var(--border); border-radius:var(--radius); padding:28px 14px;
+    text-align:center; cursor:pointer; transition:border-color .15s, background .15s;
+    background:var(--panel-2);
+  }
+  .dropzone.dragover{border-color:var(--accent); background:rgba(110,168,254,.08);}
+  .dropzone p{margin:6px 0; color:var(--text-dim); font-size:13px;}
+  .dropzone strong{color:var(--text);}
+
+  #imgPreviewWrap{margin-top:10px; text-align:center;}
+  #imgPreviewWrap img{max-width:100%; max-height:160px; border-radius:8px; border:1px solid var(--border);}
+
+  .output-panel{flex:1; display:flex; flex-direction:column; min-height:0;}
+  .output-toolbar{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;}
+  .output-toolbar .btn-row{flex-wrap:wrap;}
+  #asciiOutputWrap{
+    flex:1; overflow:auto; background:var(--panel-2); border:1px solid var(--border);
+    border-radius:8px; padding:10px; min-height:260px;
+  }
+  #asciiOutput{
+    white-space:pre; font-family:var(--mono); line-height:1; margin:0; display:inline-block;
+    background:transparent; user-select:text;
+  }
+  #asciiOutput.mono span{color:var(--text);}
+
+  textarea#textInput{width:100%; min-height:90px; resize:vertical; font-family:var(--mono);}
+
+  .toast-container{position:fixed; bottom:18px; right:18px; display:flex; flex-direction:column; gap:8px; z-index:999;}
+  .toast{
+    background:var(--panel); border:1px solid var(--border); color:var(--text);
+    padding:10px 14px; border-radius:8px; box-shadow:var(--shadow); font-size:13px;
+    animation:slidein .2s ease, fadeout .3s ease 2.7s forwards; max-width:280px;
+  }
+  .toast.success{border-color:var(--accent-2);}
+  .toast.error{border-color:var(--danger);}
+  @keyframes slidein{from{transform:translateX(20px); opacity:0;} to{transform:translateX(0); opacity:1;}}
+  @keyframes fadeout{to{opacity:0; transform:translateX(20px);}}
+
+  .hint{font-size:11.5px; color:var(--text-dim); margin-top:8px; line-height:1.5;}
+  kbd{background:var(--panel-2); border:1px solid var(--border); border-radius:4px; padding:1px 5px; font-family:var(--mono); font-size:11px;}
+
+  footer{text-align:center; padding:14px; color:var(--text-dim); font-size:12px;}
+
+  @media (max-width:980px){
+    main{flex-direction:column;}
+    .sidebar{width:100%; max-height:none; overflow:visible;}
+  }
+  @media print{
+    header, .sidebar, .output-toolbar, .tabs, footer, .toast-container{display:none !important;}
+    body{background:#fff; color:#000;}
+    #asciiOutputWrap{border:none; overflow:visible; background:#fff;}
+    #asciiOutput{color:#000 !important;}
+  }
+  .visually-hidden{
+    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;
+  }
+  .swatch-color #asciiOutput span{display:inline;}
+</style>
+</head>
+<body data-theme="dark">
+
+<header>
+  <h1><span class="logo">&gt;_</span> ASCII Art Generator</h1>
+  <div class="header-actions">
+    <button id="themeToggle" class="icon" aria-label="Toggle light/dark theme" title="Toggle theme (T)">🌓</button>
+    <button id="resetBtn" title="Reset all settings (R)">Reset</button>
+  </div>
+</header>
+
+<main>
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+
+    <div class="panel">
+      <div class="tabs" role="tablist" aria-label="Generator mode">
+        <button class="tab-btn" id="tabBtnImage" role="tab" aria-selected="true" aria-controls="tabImage">Image → ASCII</button>
+        <button class="tab-btn" id="tabBtnText" role="tab" aria-selected="false" aria-controls="tabText">Text → ASCII</button>
+      </div>
+    </div>
+
+    <!-- IMAGE MODE CONTROLS -->
+    <div id="tabImage" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnImage">
+      <div class="panel">
+        <h2>Upload Image</h2>
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload image, click or drag and drop">
+          <p><strong>Click to upload</strong> or drag & drop</p>
+          <p>PNG, JPG, GIF, BMP, WebP</p>
+        </div>
+        <input type="file" id="fileInput" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp" class="visually-hidden" aria-hidden="true">
+        <div id="imgPreviewWrap"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Dimensions</h2>
+        <div class="field">
+          <label for="outWidth">Output Width (chars) <span class="val" id="outWidthVal">120</span></label>
+          <input type="range" id="outWidth" min="20" max="300" value="120">
+        </div>
+        <div class="field">
+          <label for="outHeight">Output Height (auto) <span class="val" id="outHeightVal">auto</span></label>
+          <input type="range" id="outHeight" min="10" max="200" value="60">
+        </div>
+        <div class="check">
+          <input type="checkbox" id="lockAspect" checked>
+          <label for="lockAspect">Lock aspect ratio</label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Tone Adjustments</h2>
+        <div class="field">
+          <label for="brightness">Brightness <span class="val" id="brightnessVal">0</span></label>
+          <input type="range" id="brightness" min="-100" max="100" value="0">
+        </div>
+        <div class="field">
+          <label for="contrast">Contrast <span class="val" id="contrastVal">0</span></label>
+          <input type="range" id="contrast" min="-100" max="100" value="0">
+        </div>
+        <div class="field">
+          <label for="gamma">Gamma <span class="val" id="gammaVal">1.0</span></label>
+          <input type="range" id="gamma" min="0.1" max="3" step="0.1" value="1.0">
+        </div>
+        <div class="check">
+          <input type="checkbox" id="invert">
+          <label for="invert">Invert brightness</label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Rendering</h2>
+        <div class="field">
+          <label for="colorMode">Color Mode</label>
+          <select id="colorMode">
+            <option value="mono">Monochrome</option>
+            <option value="color">Color</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="charSetImg">Character Set</label>
+          <select id="charSetImg">
+            <option value="standard">Standard</option>
+            <option value="dense">Dense</option>
+            <option value="sparse">Sparse</option>
+            <option value="blocks">Unicode Blocks</option>
+            <option value="braille">Braille</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        <div class="field" id="customCharsWrap" style="display:none;">
+          <label for="customChars">Custom Chars (dark→light)</label>
+          <input type="text" id="customChars" placeholder="@%#*+=-:. ">
+        </div>
+      </div>
+    </div>
+
+    <!-- TEXT MODE CONTROLS -->
+    <div id="tabText" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnText">
+      <div class="panel">
+        <h2>Text Input</h2>
+        <div class="field">
+          <label for="textInput">Enter Text (multi-line)</label>
+          <textarea id="textInput" placeholder="HELLO WORLD">HELLO</textarea>
+        </div>
+        <div class="field">
+          <label for="asciiFont">ASCII Font</label>
+          <select id="asciiFont">
+            <option value="block">Block</option>
+            <option value="slim">Slim</option>
+            <option value="banner">Banner</option>
+            <option value="shadow">Shadow</option>
+          </select>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Layout</h2>
+        <div class="field">
+          <label for="textAlign">Alignment</label>
+          <select id="textAlign">
+            <option value="left">Left</option>
+            <option value="center" selected>Center</option>
+            <option value="right">Right</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="letterSpacing">Letter Spacing <span class="val" id="letterSpacingVal">1</span></label>
+          <input type="range" id="letterSpacing" min="0" max="5" value="1">
+        </div>
+        <div class="field">
+          <label for="lineSpacing">Line Spacing <span class="val" id="lineSpacingVal">1</span></label>
+          <input type="range" id="lineSpacing" min="0" max="3" value="1">
+        </div>
+        <div class="field">
+          <label for="borderStyle">Border / Frame</label>
+          <select id="borderStyle">
+            <option value="none">None</option>
+            <option value="single">Single Line</option>
+            <option value="double">Double Line</option>
+            <option value="stars">Stars</option>
+            <option value="dashed">Dashed</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHARED DISPLAY SETTINGS -->
+    <div class="panel">
+      <h2>Display</h2>
+      <div class="field">
+        <label for="fontFamily">Monospace Font</label>
+        <select id="fontFamily">
+          <option value="'Courier New', monospace">Courier New</option>
+          <option value="'Consolas', monospace">Consolas</option>
+          <option value="'Lucida Console', monospace">Lucida Console</option>
+          <option value="'Monaco', monospace">Monaco</option>
+          <option value="monospace">System Monospace</option>
+        </select>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="fontSize">Font Size <span class="val" id="fontSizeVal">10</span></label>
+          <input type="range" id="fontSize" min="4" max="24" value="10">
+        </div>
+        <div class="field">
+          <label for="lineHeight">Line Height <span class="val" id="lineHeightVal">1.0</span></label>
+          <input type="range" id="lineHeight" min="0.5" max="2" step="0.1" value="1.0">
+        </div>
+      </div>
+      <div class="hint">Shortcuts: <kbd>Ctrl+C</kbd> copy output · <kbd>T</kbd> theme · <kbd>R</kbd> reset</div>
+    </div>
+  </div>
+
+  <!-- CONTENT / OUTPUT -->
+  <div class="content">
+    <div class="panel output-panel">
+      <div class="output-toolbar">
+        <h2 style="margin:0;">Output Preview</h2>
+        <div class="btn-row">
+          <button id="copyBtn" title="Copy to clipboard (Ctrl+C)">📋 Copy</button>
+          <button id="downloadTxt">⬇ .txt</button>
+          <button id="downloadHtml">⬇ .html</button>
+          <button id="downloadPng">⬇ .png</button>
+          <button id="printBtn">🖨 Print</button>
+        </div>
+      </div>
+      <div id="asciiOutputWrap" tabindex="0" aria-label="ASCII art output" aria-live="polite">
+        <pre id="asciiOutput" class="mono"></pre>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>Fully client-side ASCII Art Generator — no data leaves your browser.</footer>
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+<canvas id="workCanvas" style="display:none;"></canvas>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   STATE
+============================================================ */
+const state = {
+  mode: 'image',
+  image: null,          // HTMLImageElement
+  outWidth: 120,
+  outHeight: 60,
+  lockAspect: true,
+  brightness: 0,
+  contrast: 0,
+  gamma: 1.0,
+  invert: false,
+  colorMode: 'mono',
+  charSetImg: 'standard',
+  customChars: '@%#*+=-:. ',
+  fontFamily: "'Courier New', monospace",
+  fontSize: 10,
+  lineHeight: 1.0,
+  theme: 'dark',
+  // text mode
+  text: 'HELLO',
+  asciiFont: 'block',
+  textAlign: 'center',
+  letterSpacing: 1,
+  lineSpacing: 1,
+  borderStyle: 'none'
+};
+
+const CHARSETS = {
+  standard: ' .:-=+*#%@',
+  dense: ' .\'`^",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$',
+  sparse: ' .-+#@',
+  blocks: ' ░▒▓█',
+  braille: ' ⠁⠃⠇⠧⠷⠿⣿'
+};
+
+/* ============================================================
+   UTILITIES
+============================================================ */
+function $(id){ return document.getElementById(id); }
+function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
+
+function showToast(msg, type){
+  const c = $('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + (type || '');
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(()=> t.remove(), 3000);
+}
+
+function debounce(fn, wait){
+  let timer = null;
+  return function(...args){
+    clearTimeout(timer);
+    timer = setTimeout(()=>fn.apply(this,args), wait);
+  };
+}
+
+/* ============================================================
+   TABS
+============================================================ */
+const tabBtnImage = $('tabBtnImage'), tabBtnText = $('tabBtnText');
+const tabImage = $('tabImage'), tabText = $('tabText');
+
+function setMode(mode){
+  state.mode = mode;
+  const isImg = mode === 'image';
+  tabBtnImage.setAttribute('aria-selected', isImg);
+  tabBtnText.setAttribute('aria-selected', !isImg);
+  tabImage.classList.toggle('active', isImg);
+  tabText.classList.toggle('active', !isImg);
+  render();
+}
+tabBtnImage.addEventListener('click', ()=> setMode('image'));
+tabBtnText.addEventListener('click', ()=> setMode('text'));
+tabBtnImage.addEventListener('keydown', e=>{ if(e.key==='ArrowRight'){tabBtnText.focus(); setMode('text');} });
+tabBtnText.addEventListener('keydown', e=>{ if(e.key==='ArrowLeft'){tabBtnImage.focus(); setMode('image');} });
+
+/* ============================================================
+   THEME
+============================================================ */
+function applyTheme(theme){
+  state.theme = theme;
+  document.body.setAttribute('data-theme', theme);
+}
+$('themeToggle').addEventListener('click', ()=>{
+  applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+});
+
+/* ============================================================
+   IMAGE UPLOAD (file picker + drag & drop)
+============================================================ */
+const dropzone = $('dropzone');
+const fileInput = $('fileInput');
+
+dropzone.addEventListener('click', ()=> fileInput.click());
+dropzone.addEventListener('keydown', e=>{
+  if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); }
+});
+['dragenter','dragover'].forEach(evt=>{
+  dropzone.addEventListener(evt, e=>{
+    e.preventDefault(); e.stopPropagation();
+    dropzone.classList.add('dragover');
+  });
+});
+['dragleave','drop'].forEach(evt=>{
+  dropzone.addEventListener(evt, e=>{
+    e.preventDefault(); e.stopPropagation();
+    dropzone.classList.remove('dragover');
+  });
+});
+dropzone.addEventListener('drop', e=>{
+  const files = e.dataTransfer.files;
+  if(files && files.length) handleImageFile(files[0]);
+});
+fileInput.addEventListener('change', e=>{
+  if(e.target.files && e.target.files.length) handleImageFile(e.target.files[0]);
+});
+
+function handleImageFile(file){
+  const validTypes = ['image/png','image/jpeg','image/gif','image/bmp','image/webp'];
+  if(!validTypes.includes(file.type)){
+    showToast('Unsupported file type: ' + file.type, 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e=>{
+    const img = new Image();
+    img.onload = ()=>{
+      state.image = img;
+      const wrap = $('imgPreviewWrap');
+      wrap.innerHTML = '';
+      const preview = document.createElement('img');
+      preview.src = e.target.result;
+      preview.alt = 'Uploaded image preview';
+      wrap.appendChild(preview);
+      // auto-set height based on aspect ratio
+      updateHeightFromAspect();
+      showToast('Image loaded: ' + file.name, 'success');
+      render();
+    };
+    img.onerror = ()=> showToast('Failed to load image', 'error');
+    img.src = e.target.result;
+  };
+  reader.onerror = ()=> showToast('Failed to read file', 'error');
+  reader.readAsDataURL(file);
+}
+
+function updateHeightFromAspect(){
+  if(!state.image || !state.lockAspect) return;
+  const charAspect = 0.55; // approx char width/height ratio for monospace
+  const ratio = state.image.height / state.image.width;
+  const h = Math.round(state.outWidth * ratio * charAspect);
+  state.outHeight = clamp(h, 5, 300);
+  $('outHeight').value = state.outHeight;
+  $('outHeightVal').textContent = state.outHeight;
+}
+
+/* ============================================================
+   IMAGE -> ASCII CONVERSION ENGINE
+============================================================ */
+const workCanvas = $('workCanvas');
+const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+
+function applyToneCurve(value, brightness, contrast, gamma, invert){
+  // brightness: -100..100, contrast: -100..100
+  let v = value + brightness * 1.0;
+  const c = (contrast / 100) + 1; // factor
+  v = (v - 128) * c + 128;
+  v = clamp(v, 0, 255);
+  // gamma
+  v = 255 * Math.pow(v / 255, 1 / gamma);
+  v = clamp(v, 0, 255);
+  if(invert) v = 255 - v;
+  return v;
+}
+
+function getCharSet(){
+  if(state.charSetImg === 'custom'){
+    return state.customChars.length ? state.customChars : ' ';
+  }
+  return CHARSETS[state.charSetImg] || CHARSETS.standard;
+}
+
+function imageToAsciiGrid(){
+  const img = state.image;
+  if(!img) return null;
+
+  const cols = state.outWidth;
+  const rows = state.outHeight;
+
+  workCanvas.width = cols;
+  workCanvas.height = rows;
+  workCtx.clearRect(0,0,cols,rows);
+  workCtx.drawImage(img, 0, 0, cols, rows);
+
+  let pixels;
+  try{
+    pixels = workCtx.getImageData(0,0,cols,rows).data;
+  }catch(err){
+    showToast('Could not read image data (CORS?)', 'error');
+    return null;
+  }
+
+  const chars = getCharSet();
+  const grid = []; // rows of {char, r,g,b}
+
+  for(let y=0; y<rows; y++){
+    const rowArr = [];
+    for(let x=0; x<cols; x++){
+      const idx = (y * cols + x) * 4;
+      let r = pixels[idx], g = pixels[idx+1], b = pixels[idx+2];
+      let lum = 0.299*r + 0.587*g + 0.114*b;
+      lum = applyToneCurve(lum, state.brightness, state.contrast, state.gamma, state.invert);
+
+      const charIdx = clamp(Math.floor((lum/255) * (chars.length - 1)), 0, chars.length - 1);
+      // for standard ramp, dark chars for low lum; but our ramps are defined light->dense already ' .:-=...@'
+      // ramp index: low lum(dark)=index near 0 (space) is wrong direction for "standard" (space=light).
+      // We want dark pixels -> dense chars. Our CHARSETS strings go light(' ')->dark('@').
+      // So charIdx should map: low lum(dark pixel) -> high index(dense char)
+      const mappedIdx = clamp(chars.length - 1 - charIdx, 0, chars.length-1);
+      const ch = chars[chars.length -1 - mappedIdx] !== undefined ? chars[charIdx] : chars[charIdx];
+
+      rowArr.push({ char: chars[charIdx], r, g, b });
+    }
+    grid.push(rowArr);
+  }
+  return grid;
+}
+
+/* ============================================================
+   TEXT -> ASCII FONTS (5x5-ish simple bitmap fonts)
+============================================================ */
+// Each font: map of char -> array of strings (rows), all same width per char (per-font).
+const FONTS = {
+  block: {
+    h:5,
+    glyphs: {
+      'A':[' ██ ','█  █','████','█  █','█  █'],
+      'B':['███ ','█  █','███ ','█  █','███ '],
+      'C':[' ███','█   ','█   ','█   ',' ███'],
+      'D':['███ ','█  █','█  █','█  █','███ '],
+      'E':['████','█   ','███ ','█   ','████'],
+      'F':['████','█   ','███ ','█   ','█   '],
+      'G':[' ███','█   ','█ ██','█  █',' ███'],
+      'H':['█  █','█  █','████','█  █','█  █'],
+      'I':['███','  █ ',' █ ','  █ ','███'],
+      'J':['  ██','   █','   █','█  █',' ██ '],
+      'K':['█  █','█ █ ','██  ','█ █ ','█  █'],
+      'L':['█   ','█   ','█   ','█   ','████'],
+      'M':['█  █','████','████','█  █','█  █'],
+      'N':['█  █','██ █','█ ██','█  █','█  █'],
+      'O':[' ██ ','█  █','█  █','█  █',' ██ '],
+      'P':['███ ','█  █','███ ','█   ','█   '],
+      'Q':[' ██ ','█  █','█  █',' ██ ','   █'],
+      'R':['███ ','█  █','███ ','█ █ ','█  █'],
+      'S':[' ███','█   ',' ██ ','   █','███ '],
+      'T':['████','  █ ','  █ ','  █ ','  █ '],
+      'U':['█  █','█  █','█  █','█  █',' ██ '],
+      'V':['█  █','█  █','█  █',' ██ ',' ██ '],
+      'W':['█  █','█  █','████','████','█  █'],
+      'X':['█  █',' ██ ',' ██ ',' ██ ','█  █'],
+      'Y':['█  █',' ██ ','  █ ','  █ ','  █ '],
+      'Z':['████','   █','  █ ',' █  ','████'],
+      '0':[' ██ ','█  █','█  █','█  █',' ██ '],
+      '1':[' █  ','██  ',' █  ',' █  ','███ '],
+      '2':[' ██ ','█  █','  █ ',' █  ','████'],
+      '3':['███ ','   █',' ██ ','   █','███ '],
+      '4':['█  █','█  █','████','   █','   █'],
+      '5':['████','█   ','███ ','   █','███ '],
+      '6':[' ███','█   ','███ ','█  █',' ██ '],
+      '7':['████','   █','  █ ',' █  ',' █  '],
+      '8':[' ██ ','█  █',' ██ ','█  █',' ██ '],
+      '9':[' ██ ','█  █',' ███','   █',' ██ '],
+      '!':[' █ ',' █ ',' █ ','   ',' █ '],
+      '?':[' ██ ','█  █','  █ ','    ','  █ '],
+      '.':['   ','   ','   ','   ',' █ '],
+      ',':['   ','   ','   ',' █ ','█  '],
+      "'":[' █','  ','  ','  ','  '],
+      '-':['    ','    ','███ ','    ','    '],
+      ':':['   ',' █ ','   ',' █ ','   '],
+      ' ':['  ','  ','  ','  ','  ']
+    }
+  },
+  slim: {
+    h:5,
+    glyphs: {
+      'A':['/█\\','█-█','███','█ █','█ █'],
+      'B':['██ ','█ █','██ ','█ █','██ '],
+      'C':['/█','█ ','█ ','█ ','\\█'],
+      'D':['██ ','█ █','█ █','█ █','██ '],
+      'E':['██','█ ','█ ','█ ','██'],
+      'F':['██','█ ','██','█ ','█ '],
+      'G':['/█','█ ','█▄','█ █','\\█'],
+      'H':['█ █','█ █','███','█ █','█ █'],
+      'I':['█','█','█','█','█'],
+      'J':[' █',' █',' █','█ █',' █'],
+      'K':['█ █','██ ','█  ','██ ','█ █'],
+      'L':['█ ','█ ','█ ','█ ','██'],
+      'M':['█ █','███','█ █','█ █','█ █'],
+      'N':['█ █','██ █','█ ██','█ █','█ █'],
+      'O':['/█\\','█ █','█ █','█ █','\\█/'],
+      'P':['██ ','█ █','██ ','█  ','█  '],
+      'Q':['/█\\','█ █','█ █','\\█/','  \\'],
+      'R':['██ ','█ █','██ ','█ █','█ █'],
+      'S':['/█','\\ ',' \\','  \\','█/'],
+      'T':['███',' █ ',' █ ',' █ ',' █ '],
+      'U':['█ █','█ █','█ █','█ █','\\█/'],
+      'V':['█ █','█ █','█ █',' █ ',' █ '],
+      'W':['█ █','█ █','█ █','███','█ █'],
+      'X':['█ █',' █ ',' █ ',' █ ','█ █'],
+      'Y':['█ █',' █ ',' █ ',' █ ',' █ '],
+      'Z':['███','  █',' █ ','█  ','███'],
+      '0':['/█\\','█ █','█ █','█ █','\\█/'],
+      '1':[' █',' █',' █',' █',' █'],
+      '2':['██','  █',' █ ','█  ','███'],
+      '3':['██',' █','██',' █','██'],
+      '4':['█ █','█ █','███',' █',' █'],
+      '5':['██','█ ','██',' █','██'],
+      '6':['/█','█ ','██','█ █','\\█/'],
+      '7':['███','  █',' █ ','█  ','█  '],
+      '8':['██','█ █','██','█ █','██'],
+      '9':['/█\\','█ █','\\██',' █',' █/'],
+      ' ':[' ',' ',' ',' ',' ']
+    }
+  },
+  banner: {
+    h:6,
+    glyphs: {} // generated fallback via block, extended height, see buildBanner()
+  },
+  shadow: {
+    h:5,
+    glyphs: {} // derived from block with shadow offset
+  }
+};
+
+// Build 'banner' as block font padded with a top/bottom border row of '='.
+function buildDerivedFonts(){
+  const block = FONTS.block.glyphs;
+  const banner = {};
+  for(const k in block){
+    const rows = block[k];
+    const width = Math.max(...rows.map(r=>r.length));
+    const top = '='.repeat(width);
+    banner[k] = [top, ...rows, top];
+  }
+  FONTS.banner.glyphs = banner;
+  FONTS.banner.h = FONTS.block.h + 2;
+
+  // shadow: append a shifted shadow character column using '.'
+  const shadow = {};
+  for(const k in block){
+    const rows = block[k];
+    const shRows = rows.map((r,i)=> r + (i===rows.length-1?'':' '));
+    shadow[k] = shRows;
+  }
+  FONTS.shadow.glyphs = shadow;
+  FONTS.shadow.h = FONTS.block.h;
+}
+buildDerivedFonts();
+
+function getGlyph(font, ch){
+  const f = FONTS[font];
+  const upper = ch.toUpperCase();
+  if(f.glyphs[upper]) return f.glyphs[upper];
+  // unknown char -> blank glyph matching height
+  const w = 3;
+  return Array.from({length:f.h}, ()=> ' '.repeat(w));
+}
+
+function textToAsciiLines(){
+  const font = state.asciiFont;
+  const f = FONTS[font];
+  const lines = state.text.split('\n');
+  const outputBlocks = [];
+
+  lines.forEach(lineText=>{
+    if(lineText.length === 0){
+      outputBlocks.push(Array.from({length:f.h}, ()=>''));
+      return;
+    }
+    const glyphRows = Array.from({length:f.h}, ()=> '');
+    const spacer = ' '.repeat(state.letterSpacing);
+    for(let i=0; i<lineText.length; i++){
+      const ch = lineText[i];
+      const glyph = getGlyph(font, ch);
+      for(let r=0; r<f.h; r++){
+        glyphRows[r] += (glyph[r] || '') + (i < lineText.length-1 ? spacer : '');
+      }
+    }
+    outputBlocks.push(glyphRows);
+  });
+
+  // join blocks with line spacing
+  let allRows = [];
+  outputBlocks.forEach((block, idx)=>{
+    allRows = allRows.concat(block);
+    if(idx < outputBlocks.length - 1){
+      for(let s=0; s<state.lineSpacing; s++) allRows.push('');
+    }
+  });
+
+  // alignment
+  const maxW = Math.max(1, ...allRows.map(r=>r.length));
+  allRows = allRows.map(r=>{
+    const pad = maxW - r.length;
+    if(state.textAlign === 'left') return r + ' '.repeat(pad);
+    if(state.textAlign === 'right') return ' '.repeat(pad) + r;
+    // center
+    const leftPad = Math.floor(pad/2);
+    const rightPad = pad - leftPad;
+    return ' '.repeat(leftPad) + r + ' '.repeat(rightPad);
+  });
+
+  // border
+  if(state.borderStyle !== 'none'){
+    allRows = applyBorder(allRows, maxW, state.borderStyle);
+  }
+
+  return allRows;
+}
+
+function applyBorder(rows, width, style){
+  let tl,tr,bl,br,h,v;
+  if(style === 'single'){ tl='┌';tr='┐';bl='└';br='┘';h='─';v='│'; }
+  else if(style === 'double'){ tl='╔';tr='╗';bl='╚';br='╝';h='═';v='║'; }
+  else if(style === 'stars'){ tl='*';tr='*';bl='*';br='*';h='*';v='*'; }
+  else { tl='+';tr='+';bl='+';br='+';h='-';v='|'; } // dashed
+
+  const top = tl + h.repeat(width + 2) + tr;
+  const bottom = bl + h.repeat(width + 2) + br;
+  const body = rows.map(r=> v + ' ' + r + ' ' + v);
+  return [top, ...body, bottom];
+}
+
+/* ============================================================
+   RENDER
+============================================================ */
+const asciiOutput = $('asciiOutput');
+const asciiOutputWrap = $('asciiOutputWrap');
+
+function applyDisplayStyles(){
+  asciiOutput.style.fontFamily = state.fontFamily;
+  asciiOutput.style.fontSize = state.fontSize + 'px';
+  asciiOutput.style.lineHeight = state.lineHeight;
+}
+
+function renderImageMode(){
+  if(!state.image){
+    asciiOutput.textContent = 'Upload an image to begin...';
+    asciiOutput.innerHTML = escapeHtml(asciiOutput.textContent);
+    return;
+  }
+  const grid = imageToAsciiGrid();
+  if(!grid) return;
+
+  if(state.colorMode === 'color'){
+    let html = '';
+    for(let y=0; y<grid.length; y++){
+      let rowHtml = '';
+      for(let x=0; x<grid[y].length; x++){
+        const cell = grid[y][x];
+        rowHtml += `<span style="color:rgb(${cell.r},${cell.g},${cell.b})">${escapeHtml(cell.char)}</span>`;
+      }
+      html += rowHtml + '\n';
+    }
+    asciiOutput.innerHTML = html;
+  } else {
+    let text = '';
+    for(let y=0; y<grid.length; y++){
+      for(let x=0; x<grid[y].length; x++){
+        text += grid[y][x].char;
+      }
+      text += '\n';
+    }
+    asciiOutput.textContent = text;
+  }
+}
+
+function renderTextMode(){
+  if(!state.text.trim()){
+    asciiOutput.textContent = 'Type text on the left to generate ASCII art...';
+    return;
+  }
+  const rows = textToAsciiLines();
+  asciiOutput.textContent = rows.join('\n');
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+let renderPending = false;
+function render(){
+  if(renderPending) return;
+  renderPending = true;
+  requestAnimationFrame(()=>{
+    applyDisplayStyles();
+    if(state.mode === 'image') renderImageMode();
+    else renderTextMode();
+    renderPending = false;
+  });
+}
+const debouncedRender = debounce(render, 60);
+
+/* ============================================================
+   CONTROL BINDINGS
+============================================================ */
+function bindRange(id, stateKey, formatter, onChange){
+  const el = $(id);
+  const valEl = $(id + 'Val');
+  el.addEventListener('input', ()=>{
+    const v = parseFloat(el.value);
+    state[stateKey] = v;
+    if(valEl) valEl.textContent = formatter ? formatter(v) : v;
+    if(onChange) onChange(v);
+    debouncedRender();
+  });
+}
+
+bindRange('outWidth','outWidth', v=>v, ()=>{ updateHeightFromAspect(); });
+bindRange('outHeight','outHeight', v=>v, ()=>{ /* manual override disables lock temporarily via input */ });
+$('outHeight').addEventListener('input', ()=>{ state.lockAspect = $('lockAspect').checked; });
+
+$('lockAspect').addEventListener('change', e=>{
+  state.lockAspect = e.target.checked;
+  if(state.lockAspect) updateHeightFromAspect();
+  render();
+});
+
+bindRange('brightness','brightness');
+bindRange('contrast','contrast');
+bindRange('gamma','gamma', v=>v.toFixed(1));
+$('invert').addEventListener('change', e=>{ state.invert = e.target.checked; render(); });
+
+$('colorMode').addEventListener('change', e=>{ state.colorMode = e.target.value; render(); });
+$('charSetImg').addEventListener('change', e=>{
+  state.charSetImg = e.target.value;
+  $('customCharsWrap').style.display = (state.charSetImg === 'custom') ? 'block' : 'none';
+  render();
+});
+$('customChars').addEventListener('input', e=>{ state.customChars = e.target.value; render(); });
+
+$('textInput').addEventListener('input', e=>{ state.text = e.target.value; debouncedRender(); });
+$('asciiFont').addEventListener('change', e=>{ state.asciiFont = e.target.value; render(); });
+$('textAlign').addEventListener('change', e=>{ state.textAlign = e.target.value; render(); });
+bindRange('letterSpacing','letterSpacing');
+bindRange('lineSpacing','lineSpacing');
+$('borderStyle').addEventListener('change', e=>{ state.borderStyle = e.target.value; render(); });
+
+$('fontFamily').addEventListener('change', e=>{ state.fontFamily = e.target.value; applyDisplayStyles(); });
+bindRange('fontSize','fontSize');
+bindRange('lineHeight','lineHeight', v=>v.toFixed(1));
+
+/* ============================================================
+   RESET
+============================================================ */
+const defaults = JSON.parse(JSON.stringify(state));
+function resetAll(){
+  Object.assign(state, defaults);
+  state.image = null;
+  $('imgPreviewWrap').innerHTML = '';
+  $('outWidth').value = state.outWidth; $('outWidthVal').textContent = state.outWidth;
+  $('outHeight').value = state.outHeight; $('outHeightVal').textContent = state.outHeight;
+  $('lockAspect').checked = state.lockAspect;
+  $('brightness').value = state.brightness; $('brightnessVal').textContent = state.brightness;
+  $('contrast').value = state.contrast; $('contrastVal').textContent = state.contrast;
+  $('gamma').value = state.gamma; $('gammaVal').textContent = state.gamma.toFixed(1);
+  $('invert').checked = state.invert;
+  $('colorMode').value = state.colorMode;
+  $('charSetImg').value = state.charSetImg;
+  $('customChars').value = state.customChars;
+  $('customCharsWrap').style.display = 'none';
+  $('textInput').value = state.text;
+  $('asciiFont').value = state.asciiFont;
+  $('textAlign').value = state.textAlign;
+  $('letterSpacing').value = state.letterSpacing; $('letterSpacingVal').textContent = state.letterSpacing;
+  $('lineSpacing').value = state.lineSpacing; $('lineSpacingVal').textContent = state.lineSpacing;
+  $('borderStyle').value = state.borderStyle;
+  $('fontFamily').value = state.fontFamily;
+  $('fontSize').value = state.fontSize; $('fontSizeVal').textContent = state.fontSize;
+  $('lineHeight').value = state.lineHeight; $('lineHeightVal').textContent = state.lineHeight.toFixed(1);
+  setMode('image');
+  render();
+  showToast('Settings reset to default', 'success');
+}
+$('resetBtn').addEventListener('click', resetAll);
+
+/* ============================================================
+   EXPORT: COPY / DOWNLOAD / PRINT
+============================================================ */
+function getPlainText(){
+  return asciiOutput.textContent;
+}
+
+function downloadBlob(content, filename, mime){
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=> URL.revokeObjectURL(url), 1000);
+}
+
+$('copyBtn').addEventListener('click', copyToClipboard);
+async function copyToClipboard(){
+  const text = getPlainText();
+  try{
+    await navigator.clipboard.writeText(text);
+    showToast('Copied to clipboard!', 'success');
+  }catch(err){
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand('copy'); showToast('Copied to clipboard!', 'success'); }
+    catch(e){ showToast('Copy failed', 'error'); }
+    document.body.removeChild(ta);
+  }
+}
+
+$('downloadTxt').addEventListener('click', ()=>{
+  downloadBlob(getPlainText(), 'ascii-art.txt', 'text/plain');
+  showToast('Downloaded ascii-art.txt', 'success');
+});
+
+$('downloadHtml').addEventListener('click', ()=>{
+  const inner = asciiOutput.innerHTML;
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ASCII Art</title>
+<style>body{background:${state.theme==='dark' ? '#0f1115' : '#ffffff'};color:${state.theme==='dark' ? '#e6e8ee' : '#111'};}
+pre{font-family:${state.fontFamily};font-size:${state.fontSize}px;line-height:${state.lineHeight};white-space:pre;}</style>
+</head><body><pre>${inner}</pre></body></html>`;
+  downloadBlob(html, 'ascii-art.html', 'text/html');
+  showToast('Downloaded ascii-art.html', 'success');
+});
+
+$('downloadPng').addEventListener('click', ()=>{
+  try{
+    const text = getPlainText();
+    const lines = text.split('\n');
+    const fontSize = state.fontSize;
+    const lineHeightPx = fontSize * state.lineHeight;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.font = fontSize + 'px ' + state.fontFamily;
+    let maxWidth = 0;
+    lines.forEach(l=>{
+      const w = ctx.measureText(l).width;
+      if(w > maxWidth) maxWidth = w;
+    });
+    const padding = 20;
+    canvas.width = Math.ceil(maxWidth) + padding*2;
+    canvas.height = Math.ceil(lineHeightPx * lines.length) + padding*2;
+
+    ctx.fillStyle = state.theme === 'dark' ? '#0f1115' : '#ffffff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.font = fontSize + 'px ' + state.fontFamily;
+    ctx.textBaseline = 'top';
+
+    if(state.mode === 'image' && state.colorMode === 'color' && state.image){
+      const grid = imageToAsciiGrid();
+      let y = padding;
+      for(let r=0; r<grid.length; r++){
+        let x = padding;
+        for(let c=0; c<grid[r].length; c++){
+          const cell = grid[r][c];
+          ctx.fillStyle = `rgb(${cell.r},${cell.g},${cell.b})`;
+          ctx.fillText(cell.char, x, y);
+          x += ctx.measureText(cell.char).width;
+        }
+        y += lineHeightPx;
+      }
+    } else {
+      ctx.fillStyle = state.theme === 'dark' ? '#e6e8ee' : '#111111';
+      lines.forEach((line, i)=>{
+        ctx.fillText(line, padding, padding + i*lineHeightPx);
+      });
+    }
+
+    canvas.toBlob(blob=>{
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ascii-art.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(url), 1000);
+      showToast('Downloaded ascii-art.png', 'success');
+    }, 'image/png');
+  }catch(err){
+    showToast('PNG export failed', 'error');
+  }
+});
+
+$('printBtn').addEventListener('click', ()=>{ window.print(); });
+
+/* ============================================================
+   KEYBOARD SHORTCUTS
+============================================================ */
+document.addEventListener('keydown', e=>{
+  const activeTag = document.activeElement.tagName;
+  const typing = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c'){
+    const sel = window.getSelection();
+    const hasSelection = sel && sel.toString().length > 0;
+    if(!hasSelection && !typing){
+      e.preventDefault();
+      copyToClipboard();
+    }
+    return;
+  }
+  if(typing) return;
+
+  if(e.key.toLowerCase() === 't'){ applyTheme(state.theme === 'dark' ? 'light' : 'dark'); }
+  if(e.key.toLowerCase() === 'r'){ resetAll(); }
+});
+
+/* ============================================================
+   INIT
+============================================================ */
+applyDisplayStyles();
+render();
+
+})();
+</script>
+</body>
+</html>
